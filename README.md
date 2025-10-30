@@ -16,6 +16,6 @@ https://planet-test-projectchi.projects.earthengine.app/view/d-lakes
 For downloading all the A-E curve bathymetry, please visit this link.:
 https://doi.org/10.5281/zenodo.12725774
 
-For detailed methodology and validation, see Huang (xxxx)*.
+For detailed methodology and validation, see Huang (2025)*.
 
-
+* Huang, C.H., Zhang, S., Shah, D. et al. 3D-LAKES: Three-Dimensional Global Lake and Reservoir Bathymetry from ICESat-2 Altimetry and Landsat Imagery. Sci Data 12, 1625 (2025). https://doi.org/10.1038/s41597-025-05911-y
