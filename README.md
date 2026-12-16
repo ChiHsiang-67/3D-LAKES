@@ -4,6 +4,12 @@ This repository contains example code for 3D-Global Lakes (3D-LAKES) dataset. Th
 
 *The elevation values represent heights above the WGS84 ellipsoid in the ITRF2014 reference frame.
 
+For a quick visual and three-dimensional bathymetry, please visit this link.
+https://planet-test-projectchi.projects.earthengine.app/view/d-lakes
+
+For downloading all the A-E curve bathymetry, please visit this link.:
+https://doi.org/10.5281/zenodo.12725774
+
 ## Examples in this repository
 
 1. [Generate quality-controlled A–E relationships](Generation%20of%20Quality%20Controlled%20A-E%20Relationships.ipynb) — Generate Level 1 (L1) and Level 2 (L2) A–E relationships from preliminary data points.
@@ -22,11 +28,6 @@ This repository contains example code for 3D-Global Lakes (3D-LAKES) dataset. Th
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ChiHsiang-67/3D-LAKES/blob/main/Costimize_polygon_3D_LAKES_Colab.ipynb)
 
-For a quick visual and three-dimensional bathymetry, please visit this link.
-https://planet-test-projectchi.projects.earthengine.app/view/d-lakes
-
-For downloading all the A-E curve bathymetry, please visit this link.:
-https://doi.org/10.5281/zenodo.12725774
 
 ### Vertical datum conversion example
 
