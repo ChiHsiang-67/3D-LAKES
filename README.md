@@ -16,7 +16,7 @@ https://doi.org/10.5281/zenodo.12725774
 
 2. [Download global bathymetry](Global%20Bathymetry%20Download.js) — Generate and export a bathymetry map.
 
-3. [Read and search the ST table](3D-LAKES_ST_Colab_Example.ipynb) — Load the lookup table in Colab and find lakes by HydroLAKES ID.
+3. [Read and search the ST table](3D-LAKES_ST_Colab_Example.ipynb) — Load the lookup table to find lakes by PLD (using by SWOT) and HydroLAKES ID.
 
 4. [Analyze a custom polygon](Costimize_polygon_3D_LAKES_Colab.ipynb) — Custom-polygon A–E curves. Lake Conroe is included as an example.
 
