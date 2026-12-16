@@ -134,9 +134,10 @@ display(match_map)
 # %% [markdown]
 # ## 3. Confirm the HydroLAKES ID and load the 3D-LAKES mapping
 # Lake Conroe's default ID is 9526. Inspect all overlaps: one TWDB polygon may
-# intersect several HydroLAKES polygons, and a single-ID result does not
-# represent the entire TWDB polygon. For upload mode, enter a reviewed numeric
-# ID from the candidates. The asset's index field is
+# intersect several HydroLAKES polygons. The selected lake's mapping is applied
+# throughout the custom polygon, including any other lakes it contains. Review
+# this assumption carefully. For upload mode, enter a reviewed numeric ID from
+# the candidates. The asset's index field is
 # the HydroLAKES ID in the original GEE script, not a Python row number. The
 # asset must be accessible to your authenticated Earth Engine account.
 
@@ -153,7 +154,8 @@ print("Selected match overlap (% of custom polygon):",
       matched.first().get("custom_overlap_pct").getInfo())
 if candidate_count > 1:
     print("Note: this boundary overlaps multiple HydroLAKES polygons. The output")
-    print("uses only the selected lake's mapping and 500 m buffer, not all lakes.")
+    print("applies the selected lake's mapping throughout the custom polygon;")
+    print("other lakes may therefore be assigned incorrect elevations.")
 
 product = ee.FeatureCollection(
     "projects/ee-chihsiang/assets/Global_Reservoir/global_A_E_v2"
@@ -195,13 +197,14 @@ print("Number of SWO-to-elevation classes:", len(swo))
 
 # %% [markdown]
 # ## 4. Map the clipped elevation raster
-# Following the original GEE script, first limit the result to the 500 m
-# HydroLAKES buffer, then clip to the custom polygon. Values represent estimated
-# bed elevation (m), not water depth. Missing and unmatched pixels stay masked.
+# Clip to the entire custom polygon. The selected HydroLAKES ID's mapping is
+# applied to every matching JRC occurrence pixel in this polygon, including
+# pixels from other water bodies. Values are estimated bed elevations (m), not
+# water depth. Missing and unmatched occurrence pixels stay masked.
 
 # %%
 occurrence = ee.Image("JRC/GSW1_4/GlobalSurfaceWater").select("occurrence")
-analysis_polygon = custom_polygon.intersection(lake.geometry().buffer(500), ee.ErrorMargin(10))
+analysis_polygon = custom_polygon
 bathymetry = (occurrence.remap(swo, elevations)
               .rename("elevation_m").clip(analysis_polygon))
 vis_min, vis_max = min(elevations), max(elevations)
@@ -231,9 +234,9 @@ display(m)
 # The orange comparison line uses the original Level 1 whole-lake A and E
 # values stored in the Earth Engine asset; areas are converted from m² to km².
 # This uses the native JRC grid and unweighted pixel-centre inclusion, so the
-# fractional occurrence mask does not weight area. It excludes missing pixels
-# and areas outside the 500 m buffer. It is an approximation, not an official
-# 3D-LAKES whole-lake A–E product or an independent bathymetric survey.
+# fractional occurrence mask does not weight area. It excludes missing and
+# unmatched pixels. This is an approximation, not an official 3D-LAKES
+# whole-lake A–E product or an independent bathymetric survey.
 
 # %%
 class_image = occurrence.remap(swo, swo).rename("swo")
@@ -249,7 +252,7 @@ grouped = area_and_class.reduceRegion(
 ).getInfo()
 groups = grouped.get("groups", [])
 if not groups:
-    raise ValueError("No mapped pixels in the polygon and buffer on the JRC grid.")
+    raise ValueError("No mapped pixels in the custom polygon on the JRC grid.")
 lookup = dict(zip(swo, elevations))
 class_table = pd.DataFrame([
     {"swo": float(item["swo"]), "elevation_m": lookup[float(item["swo"])],
