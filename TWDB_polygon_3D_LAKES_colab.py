@@ -1,13 +1,16 @@
 # %% [markdown]
 # # Custom TWDB polygon: find HydroLAKES ID and make an A–E curve
-# In Colab, run the cells in order and upload one TWDB polygon as WGS84
-# GeoJSON. Review candidate matches. The polygon-specific curve is calculated
+# In Colab, run the cells in order. The default loads a public Lake Conroe
+# polygon; optionally upload your own WGS84 GeoJSON. Review candidate matches.
+# The polygon-specific curve is calculated
 # from mapped raster pixels, not the official whole-lake curve or a TWDB survey.
 
 # %%
 import ast
 import json
 import math
+import urllib.parse
+import urllib.request
 import ee
 import geemap
 import matplotlib.pyplot as plt
@@ -21,16 +24,39 @@ ee.Authenticate()
 ee.Initialize(project=EE_PROJECT)
 
 # %% [markdown]
-# ## 1. Upload one custom TWDB reservoir polygon
-# Use a single-feature GeoJSON in WGS84 longitude/latitude. Convert a
-# shapefile to GeoJSON first. The notebook does not redistribute TWDB data.
+# ## 1. Choose a reservoir polygon
+# By default, load Lake Conroe from the Houston-Galveston Area Council (H-GAC)
+# public major reservoirs layer, which credits the Texas Water Development
+# Board (TWDB): https://gis.h-gac.com/arcgis/rest/services/Open_Data/Environment/MapServer/2
+# Change INPUT_MODE to "upload" to use your own single-feature WGS84 GeoJSON.
+# Convert shapefiles to GeoJSON first. The public service must be reachable.
 
 # %%
-uploaded = files.upload()
-if len(uploaded) != 1:
-    raise ValueError("Upload exactly one GeoJSON file.")
-file_name, file_bytes = next(iter(uploaded.items()))
-data = json.loads(file_bytes.decode("utf-8-sig"))
+INPUT_MODE = "example"  # "example" (Lake Conroe) or "upload" (your GeoJSON)
+if INPUT_MODE == "example":
+    url = "https://gis.h-gac.com/arcgis/rest/services/Open_Data/Environment/MapServer/2/query"
+    params = {"where": "OBJECTID=7", "outFields": "OBJECTID,RES_NAME",
+              "returnGeometry": "true", "outSR": "4326",
+              "returnZ": "false", "returnM": "false", "f": "geojson"}
+    try:
+        with urllib.request.urlopen(url + "?" + urllib.parse.urlencode(params), timeout=60) as response:
+            data = json.load(response)
+    except Exception as exc:
+        raise RuntimeError("Could not load the public H-GAC example; retry or use upload mode.") from exc
+    if data.get("error"):
+        raise ValueError(f"The H-GAC service returned an error: {data['error']}")
+    file_name = "Lake Conroe (H-GAC/TWDB example)"
+    example_features = data.get("features", [])
+    if len(example_features) != 1 or example_features[0].get("properties", {}).get("RES_NAME") != "LAKE CONROE":
+        raise ValueError("The H-GAC result is not the expected single Lake Conroe polygon.")
+elif INPUT_MODE == "upload":
+    uploaded = files.upload()
+    if len(uploaded) != 1:
+        raise ValueError("Upload exactly one GeoJSON file.")
+    file_name, file_bytes = next(iter(uploaded.items()))
+    data = json.loads(file_bytes.decode("utf-8-sig"))
+else:
+    raise ValueError("Set INPUT_MODE to 'example' or 'upload'.")
 if data.get("type") == "FeatureCollection":
     features = data.get("features", [])
     if len(features) != 1:
@@ -42,6 +68,15 @@ else:
     geometry = data
 if not geometry or geometry.get("type") not in ("Polygon", "MultiPolygon"):
     raise ValueError("The input must contain a Polygon or MultiPolygon.")
+# GIS services may include Z and measure values, including nulls. Earth Engine
+# needs two-dimensional longitude/latitude coordinates for this example.
+def coordinates_2d(coordinates):
+    if coordinates and isinstance(coordinates[0], (int, float)):
+        if len(coordinates) < 2 or not isinstance(coordinates[1], (int, float)):
+            raise ValueError("Invalid GeoJSON coordinate.")
+        return coordinates[:2]
+    return [coordinates_2d(part) for part in coordinates]
+geometry = {"type": geometry["type"], "coordinates": coordinates_2d(geometry["coordinates"])}
 custom_polygon = ee.Geometry(geometry)
 custom_area_m2 = custom_polygon.area(maxError=10).getInfo()
 if custom_area_m2 <= 0:
@@ -73,7 +108,10 @@ candidates = (hydrolakes.filterBounds(custom_polygon).map(score_overlap)
 candidate_count = candidates.size().getInfo()
 if candidate_count == 0:
     raise ValueError("No HydroLAKES polygons overlap the input. Check CRS and geometry.")
-top = candidates.limit(10).getInfo()["features"]
+top = candidates.limit(10).select(
+    ["Hylak_id", "Lake_name", "overlap_m2",
+     "custom_overlap_pct", "hydrolake_overlap_pct"], retainGeometry=False
+).getInfo()["features"]
 rows = []
 for candidate in top:
     props = candidate["properties"]
@@ -95,18 +133,27 @@ display(match_map)
 
 # %% [markdown]
 # ## 3. Confirm the HydroLAKES ID and load the 3D-LAKES mapping
-# Enter a reviewed numeric ID from the candidates. The asset's index field is
+# Lake Conroe's default ID is 9526. Inspect all overlaps: one TWDB polygon may
+# intersect several HydroLAKES polygons, and a single-ID result does not
+# represent the entire TWDB polygon. For upload mode, enter a reviewed numeric
+# ID from the candidates. The asset's index field is
 # the HydroLAKES ID in the original GEE script, not a Python row number. The
 # asset must be accessible to your authenticated Earth Engine account.
 
 # %%
-SELECTED_HYLAK_ID = None  # Replace with the reviewed integer from the table.
+SELECTED_HYLAK_ID = 9526 if INPUT_MODE == "example" else None
+# For a custom upload, replace None with the reviewed integer ID from the table.
 if isinstance(SELECTED_HYLAK_ID, bool) or not isinstance(SELECTED_HYLAK_ID, int):
     raise ValueError("Set SELECTED_HYLAK_ID to the reviewed integer ID.")
 matched = candidates.filter(ee.Filter.eq("Hylak_id", SELECTED_HYLAK_ID))
 if matched.size().getInfo() != 1:
     raise ValueError("The selected ID must match exactly one overlapping polygon.")
 lake = ee.Feature(matched.first())
+print("Selected match overlap (% of custom polygon):",
+      matched.first().get("custom_overlap_pct").getInfo())
+if candidate_count > 1:
+    print("Note: this boundary overlaps multiple HydroLAKES polygons. The output")
+    print("uses only the selected lake's mapping and 500 m buffer, not all lakes.")
 
 product = ee.FeatureCollection(
     "projects/ee-chihsiang/assets/Global_Reservoir/global_A_E_v2"
