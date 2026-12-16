@@ -4,7 +4,7 @@ This repository contains example code for 3D-Global Lakes (3D-LAKES) dataset. Th
 
 *The elevation values represent heights above the WGS84 ellipsoid in the ITRF2014 reference frame.
 
-Two examples are included in this repository:
+Examples in this repository:
 
 1. Generation of Quality Controlled A-E Relationships.ipynb
 This notebook demonstrates how to generate Level 1 (L1) and Level 2 (L2) A-E relationships from preliminary A-E data points.
@@ -12,6 +12,12 @@ This notebook demonstrates how to generate Level 1 (L1) and Level 2 (L2) A-E rel
 2. Global Bathymetry Download.js
 This script provides Java code to generate and download a 3D bathymetry map using Google Earth Engine. To use it, copy and paste the code into the Google Earth Engine editor, and then execute.
    
+### Custom polygon example
+
+[TWDB polygon Colab notebook](TWDB_polygon_3D_LAKES_Colab.ipynb) identifies overlapping HydroLAKES polygons and creates a clipped bathymetry map and an approximate custom-polygon area–elevation curve. It requires an Earth Engine-enabled project, access to the 3D-LAKES Earth Engine asset, and a single TWDB polygon in WGS84 GeoJSON. Review the suggested lake match before proceeding.
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ChiHsiang-67/3D-LAKES/blob/main/TWDB_polygon_3D_LAKES_Colab.ipynb)
+
 For a quick visual and three-dimensional bathymetry, please visit this link.
 https://planet-test-projectchi.projects.earthengine.app/view/d-lakes
 
