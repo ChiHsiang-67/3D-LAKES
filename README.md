@@ -14,7 +14,7 @@ This script provides Java code to generate and download a 3D bathymetry map usin
    
 ### Custom polygon example
 
-[TWDB polygon Colab notebook](TWDB_polygon_3D_LAKES_Colab.ipynb) identifies overlapping HydroLAKES polygons and creates a clipped bathymetry map and an approximate custom-polygon area–elevation curve. It requires an Earth Engine-enabled project, access to the 3D-LAKES Earth Engine asset, and a single TWDB polygon in WGS84 GeoJSON. Review the suggested lake match before proceeding.
+[TWDB polygon Colab notebook](TWDB_polygon_3D_LAKES_Colab.ipynb) identifies overlapping HydroLAKES polygons and creates a clipped bathymetry map and an approximate custom-polygon area–elevation curve. The default example loads a Lake Conroe polygon from the public H-GAC reservoir layer (credited to TWDB), so no file upload is needed; users may alternatively upload a single WGS84 GeoJSON polygon. An Earth Engine-enabled project and access to the 3D-LAKES Earth Engine asset are required. Review the suggested matches: one boundary can overlap several HydroLAKES polygons, while this example uses only one lake's mapping and buffer.
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ChiHsiang-67/3D-LAKES/blob/main/TWDB_polygon_3D_LAKES_Colab.ipynb)
 
