@@ -24,7 +24,7 @@ https://doi.org/10.5281/zenodo.12725774
 
 ### Custom polygon example
 
-[TWDB polygon Colab notebook](Costimize_polygon_3D_LAKES_Colab.ipynb) identifies overlapping HydroLAKES polygons and creates a clipped bathymetry map and an approximate custom-polygon area–elevation curve. The default example loads a Lake Conroe polygon from the public H-GAC reservoir layer (credited to TWDB), so no file upload is needed; users may alternatively upload a single WGS84 GeoJSON polygon. An Earth Engine-enabled project and access to the 3D-LAKES Earth Engine asset are required.
+[TWDB polygon Colab notebook](Costimize_polygon_3D_LAKES_Colab.ipynb) identifies overlapping HydroLAKES polygons and creates a clipped bathymetry map and an approximate custom-polygon area–elevation curve. The default example automatically reads a [Lake Conroe shapefile](examples/lake_conroe_shapefile.zip) stored in this repository, sourced from the H-GAC reservoir layer (credited to TWDB), so no file upload or live H-GAC request is needed; users may alternatively upload a single WGS84 GeoJSON polygon. An Earth Engine-enabled project and access to the 3D-LAKES Earth Engine asset are required.
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ChiHsiang-67/3D-LAKES/blob/main/Costimize_polygon_3D_LAKES_Colab.ipynb)
 
