@@ -1,0 +1,243 @@
+# %% [markdown]
+# # Custom TWDB polygon: find HydroLAKES ID and make an A–E curve
+# In Colab, run the cells in order and upload one TWDB polygon as WGS84
+# GeoJSON. Review candidate matches. The polygon-specific curve is calculated
+# from mapped raster pixels, not the official whole-lake curve or a TWDB survey.
+
+# %%
+import ast
+import json
+import math
+import ee
+import geemap
+import matplotlib.pyplot as plt
+import pandas as pd
+from google.colab import files
+
+EE_PROJECT = "YOUR_EARTH_ENGINE_PROJECT_ID"
+if EE_PROJECT == "YOUR_EARTH_ENGINE_PROJECT_ID":
+    raise ValueError("Set EE_PROJECT to your Earth Engine-enabled project ID.")
+ee.Authenticate()
+ee.Initialize(project=EE_PROJECT)
+
+# %% [markdown]
+# ## 1. Upload one custom TWDB reservoir polygon
+# Use a single-feature GeoJSON in WGS84 longitude/latitude. Convert a
+# shapefile to GeoJSON first. The notebook does not redistribute TWDB data.
+
+# %%
+uploaded = files.upload()
+if len(uploaded) != 1:
+    raise ValueError("Upload exactly one GeoJSON file.")
+file_name, file_bytes = next(iter(uploaded.items()))
+data = json.loads(file_bytes.decode("utf-8-sig"))
+if data.get("type") == "FeatureCollection":
+    features = data.get("features", [])
+    if len(features) != 1:
+        raise ValueError("The GeoJSON must contain exactly one reservoir feature.")
+    geometry = features[0].get("geometry")
+elif data.get("type") == "Feature":
+    geometry = data.get("geometry")
+else:
+    geometry = data
+if not geometry or geometry.get("type") not in ("Polygon", "MultiPolygon"):
+    raise ValueError("The input must contain a Polygon or MultiPolygon.")
+custom_polygon = ee.Geometry(geometry)
+custom_area_m2 = custom_polygon.area(maxError=10).getInfo()
+if custom_area_m2 <= 0:
+    raise ValueError("The input polygon has zero area.")
+print(f"Input: {file_name}; polygon area: {custom_area_m2 / 1e6:.3f} km²")
+
+# %% [markdown]
+# ## 2. Find possible HydroLAKES matches
+# Rank by intersection area and compare overlap percentages relative to each
+# polygon. Different survey dates or nearby lakes can make the match ambiguous.
+
+# %%
+hydrolakes = ee.FeatureCollection(
+    "projects/sat-io/open-datasets/HydroLakes/lake_poly_v10"
+)
+def score_overlap(feature):
+    feature = ee.Feature(feature)
+    lake_geom = feature.geometry()
+    overlap = lake_geom.intersection(custom_polygon, ee.ErrorMargin(10)).area(10)
+    return feature.set({
+        "overlap_m2": overlap,
+        "custom_overlap_pct": overlap.divide(custom_area_m2).multiply(100),
+        "hydrolake_overlap_pct": overlap.divide(lake_geom.area(10)).multiply(100),
+    })
+
+candidates = (hydrolakes.filterBounds(custom_polygon).map(score_overlap)
+              .filter(ee.Filter.gt("overlap_m2", 0))
+              .sort("overlap_m2", False))
+candidate_count = candidates.size().getInfo()
+if candidate_count == 0:
+    raise ValueError("No HydroLAKES polygons overlap the input. Check CRS and geometry.")
+top = candidates.limit(10).getInfo()["features"]
+rows = []
+for candidate in top:
+    props = candidate["properties"]
+    rows.append({key: props.get(key) for key in
+                 ("Hylak_id", "Lake_name", "overlap_m2",
+                  "custom_overlap_pct", "hydrolake_overlap_pct")})
+display(pd.DataFrame(rows))
+print(f"{candidate_count} overlapping candidate(s); showing up to 10.")
+match_map = geemap.Map()
+match_map.add_basemap("SATELLITE")
+match_map.add_layer(candidates.style(**{
+    "color": "00FFFF", "fillColor": "00000000", "width": 2
+}), {}, "HydroLAKES candidates")
+match_map.add_layer(ee.FeatureCollection([ee.Feature(custom_polygon)]).style(**{
+    "color": "FFFF00", "fillColor": "00000000", "width": 2
+}), {}, "Custom TWDB polygon")
+match_map.center_object(custom_polygon, 11)
+display(match_map)
+
+# %% [markdown]
+# ## 3. Confirm the HydroLAKES ID and load the 3D-LAKES mapping
+# Enter a reviewed numeric ID from the candidates. The asset's index field is
+# the HydroLAKES ID in the original GEE script, not a Python row number. The
+# asset must be accessible to your authenticated Earth Engine account.
+
+# %%
+SELECTED_HYLAK_ID = None  # Replace with the reviewed integer from the table.
+if isinstance(SELECTED_HYLAK_ID, bool) or not isinstance(SELECTED_HYLAK_ID, int):
+    raise ValueError("Set SELECTED_HYLAK_ID to the reviewed integer ID.")
+matched = candidates.filter(ee.Filter.eq("Hylak_id", SELECTED_HYLAK_ID))
+if matched.size().getInfo() != 1:
+    raise ValueError("The selected ID must match exactly one overlapping polygon.")
+lake = ee.Feature(matched.first())
+
+product = ee.FeatureCollection(
+    "projects/ee-chihsiang/assets/Global_Reservoir/global_A_E_v2"
+)
+# Accommodate numeric or string index values; refuse ambiguous duplicates.
+product_rows = product.filter(ee.Filter.Or(
+    ee.Filter.eq("index", SELECTED_HYLAK_ID),
+    ee.Filter.eq("index", str(SELECTED_HYLAK_ID)),
+))
+count = product_rows.size().getInfo()
+if count != 1:
+    raise ValueError(f"Expected one 3D-LAKES row; found {count}. Check ID and access.")
+props = ee.Feature(product_rows.first()).toDictionary(
+    ["index", "swo", "swo_elevation"]
+).getInfo()
+def numeric_list(value, name):
+    if isinstance(value, str):
+        value = ast.literal_eval(value)
+    if not isinstance(value, (list, tuple)) or not value:
+        raise ValueError(f"{name} must be a nonempty list.")
+    result = [float(item) for item in value]
+    if not all(math.isfinite(item) for item in result):
+        raise ValueError(f"{name} contains a non-finite value.")
+    return result
+swo = numeric_list(props.get("swo"), "swo")
+elevations = numeric_list(props.get("swo_elevation"), "swo_elevation")
+if len(swo) != len(elevations):
+    raise ValueError("The SWO and elevation lists have different lengths.")
+if len(set(swo)) != len(swo) or any(v < 0 or v > 100 or not v.is_integer() for v in swo):
+    raise ValueError("SWO classes must be unique integers from 0 to 100.")
+print("Confirmed Hylak_id:", SELECTED_HYLAK_ID)
+print("Number of SWO-to-elevation classes:", len(swo))
+
+# %% [markdown]
+# ## 4. Map the clipped elevation raster
+# Following the original GEE script, first limit the result to the 500 m
+# HydroLAKES buffer, then clip to the custom polygon. Values represent estimated
+# bed elevation (m), not water depth. Missing and unmatched pixels stay masked.
+
+# %%
+occurrence = ee.Image("JRC/GSW1_4/GlobalSurfaceWater").select("occurrence")
+analysis_polygon = custom_polygon.intersection(lake.geometry().buffer(500), ee.ErrorMargin(10))
+bathymetry = (occurrence.remap(swo, elevations)
+              .rename("elevation_m").clip(analysis_polygon))
+vis_min, vis_max = min(elevations), max(elevations)
+if vis_min == vis_max:
+    vis_min, vis_max = vis_min - 0.5, vis_max + 0.5
+m = geemap.Map()
+m.add_basemap("SATELLITE")
+vis = {
+    "min": vis_min, "max": vis_max,
+    "palette": ["081d58", "225ea8", "41b6c4", "a1dab4", "ffffcc"]
+}
+m.add_layer(bathymetry, vis, "Estimated bed elevation (m)")
+m.add_colorbar(vis, label="Estimated bed elevation (m)")
+m.add_layer(ee.FeatureCollection([lake]).style(**{
+    "color": "00FFFF", "fillColor": "00000000", "width": 2
+}), {}, "Matched HydroLAKES boundary")
+m.add_layer(ee.FeatureCollection([ee.Feature(custom_polygon)]).style(**{
+    "color": "FFFF00", "fillColor": "00000000", "width": 2
+}), {}, "Custom TWDB boundary")
+m.center_object(custom_polygon, 11)
+display(m)
+
+# %% [markdown]
+# ## 5. Calculate a polygon-specific A–E curve
+# Sum pixel areas by SWO class, map classes to estimated elevations, combine
+# equal elevations, and cumulatively sum areas from low to high elevation.
+# This uses the native JRC grid and unweighted pixel-centre inclusion, so the
+# fractional occurrence mask does not weight area. It excludes missing pixels
+# and areas outside the 500 m buffer. It is an approximation, not an official
+# 3D-LAKES whole-lake A–E product or an independent bathymetric survey.
+
+# %%
+class_image = occurrence.remap(swo, swo).rename("swo")
+area_and_class = ee.Image.pixelArea().rename("pixel_area_m2").addBands(class_image)
+projection = occurrence.projection().getInfo()
+grouped = area_and_class.reduceRegion(
+    reducer=ee.Reducer.sum().unweighted().group(groupField=1, groupName="swo"),
+    geometry=analysis_polygon,
+    crs=projection["crs"],
+    crsTransform=projection["transform"],
+    maxPixels=1e10,
+    tileScale=4,
+).getInfo()
+groups = grouped.get("groups", [])
+if not groups:
+    raise ValueError("No mapped pixels in the polygon and buffer on the JRC grid.")
+lookup = dict(zip(swo, elevations))
+class_table = pd.DataFrame([
+    {"swo": float(item["swo"]), "elevation_m": lookup[float(item["swo"])],
+     "class_area_m2": float(item["sum"])}
+    for item in groups
+])
+curve = (class_table.groupby("elevation_m", as_index=False)["class_area_m2"]
+         .sum().sort_values("elevation_m").reset_index(drop=True))
+curve["cumulative_area_m2"] = curve["class_area_m2"].cumsum()
+curve["cumulative_area_km2"] = curve["cumulative_area_m2"] / 1e6
+display(curve)
+print(f"Mapped area: {curve['cumulative_area_km2'].iloc[-1]:.3f} km²")
+print(f"Custom polygon area: {custom_area_m2 / 1e6:.3f} km²")
+fig, ax = plt.subplots(figsize=(7, 5))
+ax.plot(curve["cumulative_area_km2"], curve["elevation_m"], marker="o")
+ax.set(xlabel="Cumulative mapped area (km²)", ylabel="Estimated bed elevation (m)",
+       title=f"Custom-polygon A–E curve (HydroLAKES {SELECTED_HYLAK_ID})")
+ax.grid(True, alpha=0.3)
+plt.show()
+curve.to_csv(f"custom_AE_Hylak_{SELECTED_HYLAK_ID}.csv", index=False)
+print("Curve CSV saved in the Colab session; download it from the Files panel.")
+
+# %% [markdown]
+# ## 6. Optional: export the clipped raster to Google Drive
+# Set START_EXPORT to True only when ready to create an Earth Engine export task.
+
+# %%
+START_EXPORT = False
+DRIVE_FOLDER = "3D_LAKES_exports"
+if START_EXPORT:
+    task = ee.batch.Export.image.toDrive(
+        image=bathymetry.toFloat(),
+        description=f"custom_bathymetry_Hylak_{SELECTED_HYLAK_ID}",
+        folder=DRIVE_FOLDER,
+        fileNamePrefix=f"custom_bathymetry_Hylak_{SELECTED_HYLAK_ID}",
+        region=analysis_polygon,
+        crs=projection["crs"],
+        crsTransform=projection["transform"],
+        maxPixels=1e10,
+        fileFormat="GeoTIFF",
+    )
+    task.start()
+    print("Export started:", task.id)
+    print("Check task.status() or the Earth Engine Tasks tab.")
+else:
+    print("Export not started. Set START_EXPORT = True to export to Drive.")
