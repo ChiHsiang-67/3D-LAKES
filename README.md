@@ -12,13 +12,13 @@ https://doi.org/10.5281/zenodo.12725774
 
 ## Examples in this repository
 
-1. [Generate quality-controlled A–E relationships](Generation%20of%20Quality%20Controlled%20A-E%20Relationships.ipynb) — Generate Level 1 (L1) and Level 2 (L2) A–E relationships from preliminary data points.
+1. [Generate quality-controlled A–E relationships](Generation%20of%20Quality%20Controlled%20A-E%20Relationships.ipynb) — Methodology for Level 1 (L1) and Level 2 (L2) A–E relationships from preliminary data points.
 
-2. [Download global bathymetry](Global%20Bathymetry%20Download.js) — Use this JavaScript example in the Google Earth Engine Code Editor to generate and export a bathymetry map.
+2. [Download global bathymetry](Global%20Bathymetry%20Download.js) — Generate and export a bathymetry map.
 
 3. [Read and search the ST table](3D-LAKES_ST_Colab_Example.ipynb) — Load the lookup table in Colab and find lakes by HydroLAKES ID.
 
-4. [Analyze a custom polygon](Costimize_polygon_3D_LAKES_Colab.ipynb) — Find overlapping HydroLAKES IDs and compare original and custom-polygon A–E curves. Lake Conroe is included as an example.
+4. [Analyze a custom polygon](Costimize_polygon_3D_LAKES_Colab.ipynb) — Custom-polygon A–E curves. Lake Conroe is included as an example.
 
 5. [Convert vertical datums](3D_LAKES_VDatum_Colab.ipynb) — Use NOAA VDatum to demonstrate converting Lake Conroe's ellipsoidal elevations to NAVD88. The included location and epochs are illustrative and should be verified for scientific use.
 
