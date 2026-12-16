@@ -17,7 +17,7 @@ download(9047,'GEE_exports')              //    <---------- Here to change
 function download(Hylak_id,folder){
 var lakes = ee.FeatureCollection("projects/ee-chihsiang/assets/Global_Reservoir/global_A_E_v3").filter(ee.Filter.eq("Hylak_id", Hylak_id))
 var featureCollection=ee.FeatureCollection('projects/sat-io/open-datasets/HydroLakes/lake_poly_v10').filter(ee.Filter.eq("Hylak_id",Hylak_id))
-var Image_base=ee.Image('JRC/GSW1_4/GlobalSurfaceWater').clip(featureCollection.geometry().buffer(500))
+var Image_base=ee.Image('JRC/GSW1_4/GlobalSurfaceWater').select('occurrence').clip(featureCollection.geometry().buffer(500))
 // Chagne th str list to number list   
 function string_tonumber(variable){
   var splitList = ee.String(variable).replace("\\[", "").replace("\\]", "").split(",")
@@ -35,7 +35,7 @@ Map.centerObject(featureCollection.geometry())
 // Export 
 var exportParameters = {
   image: Image2, // The image to export
-  description: Hylak_id, // Name of the task and resultant file (without file extension)
+  description: String(Hylak_id), // Name of the task and resultant file (without file extension)
   scale: 30, // Resolution in meters (specific to your image's resolution)
   region: featureCollection.geometry(), // Defines the region to export, here it's the image's full extent
   fileFormat: 'GeoTIFF', // Format of the exported image, e.g., 'GeoTIFF', 'TFRecord'
