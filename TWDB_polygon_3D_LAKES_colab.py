@@ -167,7 +167,7 @@ count = product_rows.size().getInfo()
 if count != 1:
     raise ValueError(f"Expected one 3D-LAKES row; found {count}. Check ID and access.")
 props = ee.Feature(product_rows.first()).toDictionary(
-    ["index", "swo", "swo_elevation"]
+    ["index", "A", "E", "swo", "swo_elevation"]
 ).getInfo()
 def numeric_list(value, name):
     if isinstance(value, str):
@@ -180,6 +180,12 @@ def numeric_list(value, name):
     return result
 swo = numeric_list(props.get("swo"), "swo")
 elevations = numeric_list(props.get("swo_elevation"), "swo_elevation")
+original_area_m2 = numeric_list(props.get("A"), "A (original area)")
+original_elevation_m = numeric_list(props.get("E"), "E (original elevation)")
+if len(original_area_m2) != len(original_elevation_m):
+    raise ValueError("The original area and elevation lists have different lengths.")
+if any(area < 0 for area in original_area_m2):
+    raise ValueError("The original area list contains a negative value.")
 if len(swo) != len(elevations):
     raise ValueError("The SWO and elevation lists have different lengths.")
 if len(set(swo)) != len(swo) or any(v < 0 or v > 100 or not v.is_integer() for v in swo):
@@ -222,6 +228,8 @@ display(m)
 # ## 5. Calculate a polygon-specific A–E curve
 # Sum pixel areas by SWO class, map classes to estimated elevations, combine
 # equal elevations, and cumulatively sum areas from low to high elevation.
+# The orange comparison line uses the original Level 1 whole-lake A and E
+# values stored in the Earth Engine asset; areas are converted from m² to km².
 # This uses the native JRC grid and unweighted pixel-centre inclusion, so the
 # fractional occurrence mask does not weight area. It excludes missing pixels
 # and areas outside the 500 m buffer. It is an approximation, not an official
@@ -256,10 +264,19 @@ display(curve)
 print(f"Mapped area: {curve['cumulative_area_km2'].iloc[-1]:.3f} km²")
 print(f"Custom polygon area: {custom_area_m2 / 1e6:.3f} km²")
 fig, ax = plt.subplots(figsize=(7, 5))
-ax.plot(curve["cumulative_area_km2"], curve["elevation_m"], marker="o")
-ax.set(xlabel="Cumulative mapped area (km²)", ylabel="Estimated bed elevation (m)",
-       title=f"Custom-polygon A–E curve (HydroLAKES {SELECTED_HYLAK_ID})")
+ax.plot(curve["cumulative_area_km2"], curve["elevation_m"], marker="o",
+        label="Custom polygon (mapped pixels)")
+original_curve = pd.DataFrame({
+    "area_km2": [area / 1e6 for area in original_area_m2],
+    "elevation_m": original_elevation_m,
+}).sort_values("area_km2")
+ax.plot(original_curve["area_km2"], original_curve["elevation_m"],
+        color="darkorange", linestyle="--", marker="s",
+        label="Original Level 1 (whole lake)")
+ax.set(xlabel="Area (km²)", ylabel="Elevation (m)",
+       title=f"Area–elevation comparison (HydroLAKES {SELECTED_HYLAK_ID})")
 ax.grid(True, alpha=0.3)
+ax.legend()
 plt.show()
 curve.to_csv(f"custom_AE_Hylak_{SELECTED_HYLAK_ID}.csv", index=False)
 print("Curve CSV saved in the Colab session; download it from the Files panel.")
