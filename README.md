@@ -18,17 +18,17 @@ This script provides Java code to generate and download a 3D bathymetry map usin
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ChiHsiang-67/3D-LAKES/blob/main/TWDB_polygon_3D_LAKES_Colab.ipynb)
 
-### Vertical datum conversion example
-
-[Lake Conroe vertical datum Colab notebook](3D_LAKES_VDatum_Colab.ipynb) demonstrates converting original Level 1 ITRF2014 ellipsoidal heights to NAVD88 using NOAA VDatum and GEOID18. It uses one representative outlet location and assumed coordinate epochs for illustration; verify both for scientific use. This example does not transform polygon geometry or recompute areas.
-
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ChiHsiang-67/3D-LAKES/blob/main/3D_LAKES_VDatum_Colab.ipynb)
-
 For a quick visual and three-dimensional bathymetry, please visit this link.
 https://planet-test-projectchi.projects.earthengine.app/view/d-lakes
 
 For downloading all the A-E curve bathymetry, please visit this link.:
 https://doi.org/10.5281/zenodo.12725774
+
+### Vertical datum conversion example
+
+[Lake Conroe vertical datum Colab notebook](3D_LAKES_VDatum_Colab.ipynb) demonstrates converting original Level 1 ITRF2014 ellipsoidal heights to NAVD88 using NOAA VDatum and GEOID18. It uses one representative outlet location and assumed coordinate epochs for illustration; verify both for scientific use. This example does not transform polygon geometry or recompute areas.
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ChiHsiang-67/3D-LAKES/blob/main/3D_LAKES_VDatum_Colab.ipynb)
 
 For detailed methodology and validation, see Huang (2025)*.
 
