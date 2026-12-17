@@ -2,7 +2,7 @@
 
 This repository contains example code for 3D-Global Lakes (3D-LAKES) dataset. The datest includes the area-elevation (A-E) relationship and three-dimensional bathymetry for 510,530 global lakes and reservoirs, representing 98.9% of global surface water storage capacity. Level 1 (L1) and Level 2 (L2) A-E relationships are included. L1 products were created using ICESat-2 and Landsat satellites, while L2 products, derived from interpolation and extrapolation, may contain errors.
 
-*The elevation values represent heights above the WGS84 ellipsoid in the ITRF2014 reference frame.
+***The elevation values represent heights above the WGS84 ellipsoid in the ITRF2014 reference frame.**
 
 For a quick visual and three-dimensional bathymetry, please visit this link.
 https://planet-test-projectchi.projects.earthengine.app/view/d-lakes
