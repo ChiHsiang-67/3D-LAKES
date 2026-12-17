@@ -8,7 +8,7 @@ For a quick visual and three-dimensional bathymetry, please visit this link.
 https://planet-test-projectchi.projects.earthengine.app/view/d-lakes
 
 For downloading all the A-E curve bathymetry, please visit this link:
-https://doi.org/10.5281/zenodo.12725774
+[https://doi.org/10.5281/zenodo.12725774](https://zenodo.org/records/15869612)
 
 ## Examples in this repository
 
